@@ -105,6 +105,27 @@ snipgo config show
 snipgo config set data_directory /path/to/snippets
 ```
 
+### Appearance
+
+GUI theme and editor display settings live in the `appearance` block and can be changed in Settings → Appearance or with `snipgo config set`:
+
+```bash
+snipgo config set appearance.theme dark                 # light, dark, or system (default: system, follows the OS)
+snipgo config set appearance.editor_theme dracula       # default, github-light, github-dark, dracula, nord, solarized-light, solarized-dark
+snipgo config set appearance.editor_font_family "JetBrains Mono"   # empty: default monospace font
+snipgo config set appearance.editor_font_size 16        # 8 to 32 (default: 14)
+snipgo config set appearance.line_numbers false         # default: true
+```
+
+```yaml
+appearance:
+  theme: system
+  editor_theme: default   # follows the app theme
+  editor_font_family: ""
+  editor_font_size: 14
+  line_numbers: true
+```
+
 ## Usage
 
 ### CLI
@@ -189,6 +210,7 @@ wails dev  # Development mode
 - Selected snippet is highlighted in the list
 - Show only favorites (`★ only`) or sort favorites to the top (`★ first`) from the list toolbar
 - Export the open snippet as a Carbon-style PNG (window frame, title, syntax highlighting) from the editor's more menu (`⋮`): **Export image...** saves a file, **Copy as image** copies it to the clipboard (macOS)
+- Light, Dark, or System theme, editor theme, font, font size, and line numbers in Settings → Appearance
 
 ### Dynamic Snippet Templates
 
@@ -372,7 +394,7 @@ snipgo/
 **Future Features:**
 - ✅ **Export**: Code snippet image capture (Carbon-style PNG, save to file or copy to clipboard)
 - 📋 **Interactive TUI**: Enhanced CLI with bubbletea for interactive search/select (alternative to fzf)
-- 📋 **Theme**: Light/Dark mode and editor theme customization
+- ✅ **Theme**: Light/Dark/System mode, editor theme, font family, font size, and line number settings
 
 ## Related Projects
 

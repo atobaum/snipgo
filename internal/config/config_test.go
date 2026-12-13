@@ -535,3 +535,124 @@ func TestSaveConfig_RoundTripsSync(t *testing.T) {
 		t.Errorf("round trip Sync = %+v, want %+v", loaded.Sync, cfg.Sync)
 	}
 }
+
+func TestLoadConfig_Appearance(t *testing.T) {
+	tests := []struct {
+		name    string
+		content string
+		want    AppearanceConfig
+	}{
+		{name: "missing block uses defaults", content: "data_directory: /tmp/s\n", want: DefaultAppearanceConfig()},
+		{
+			name:    "full block",
+			content: "appearance:\n  theme: dark\n  editor_theme: dracula\n  editor_font_family: Fira Code\n  editor_font_size: 16\n  line_numbers: false\n",
+			want:    AppearanceConfig{Theme: "dark", EditorTheme: "dracula", EditorFontFamily: "Fira Code", EditorFontSize: 16, LineNumbers: false},
+		},
+		{
+			name:    "partial block keeps other defaults",
+			content: "appearance:\n  theme: light\n",
+			want:    AppearanceConfig{Theme: "light", EditorTheme: "default", EditorFontSize: 14, LineNumbers: true},
+		},
+		{
+			name:    "invalid values fall back",
+			content: "appearance:\n  theme: purple\n  editor_theme: nope\n  editor_font_size: 99\n",
+			want:    DefaultAppearanceConfig(),
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			writeConfig(t, tt.content)
+			cfg, err := LoadConfig()
+			if err != nil {
+				t.Fatalf("LoadConfig: %v", err)
+			}
+			if cfg.Appearance != tt.want {
+				t.Errorf("Appearance = %+v, want %+v", cfg.Appearance, tt.want)
+			}
+		})
+	}
+}
+
+func TestValidateAppearance(t *testing.T) {
+	valid := DefaultAppearanceConfig()
+	tests := []struct {
+		name    string
+		modify  func(a *AppearanceConfig)
+		wantErr bool
+	}{
+		{name: "defaults", modify: func(a *AppearanceConfig) {}},
+		{name: "every editor theme", modify: func(a *AppearanceConfig) { a.EditorTheme = EditorThemes[len(EditorThemes)-1] }},
+		{name: "min font size", modify: func(a *AppearanceConfig) { a.EditorFontSize = 8 }},
+		{name: "max font size", modify: func(a *AppearanceConfig) { a.EditorFontSize = 32 }},
+		{name: "bad theme", modify: func(a *AppearanceConfig) { a.Theme = "auto" }, wantErr: true},
+		{name: "bad editor theme", modify: func(a *AppearanceConfig) { a.EditorTheme = "monokai" }, wantErr: true},
+		{name: "font too small", modify: func(a *AppearanceConfig) { a.EditorFontSize = 7 }, wantErr: true},
+		{name: "font too large", modify: func(a *AppearanceConfig) { a.EditorFontSize = 33 }, wantErr: true},
+		{name: "font family with newline", modify: func(a *AppearanceConfig) { a.EditorFontFamily = "a\nb" }, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			a := valid
+			tt.modify(&a)
+			err := ValidateAppearance(a)
+			if (err != nil) != tt.wantErr {
+				t.Errorf("ValidateAppearance(%+v) error = %v, wantErr %v", a, err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestSetValue_Appearance(t *testing.T) {
+	tests := []struct {
+		name    string
+		key     string
+		value   string
+		check   func(c *Config) bool
+		wantErr bool
+	}{
+		{name: "theme", key: "appearance.theme", value: "dark", check: func(c *Config) bool { return c.Appearance.Theme == "dark" }},
+		{name: "editor theme", key: "appearance.editor_theme", value: "nord", check: func(c *Config) bool { return c.Appearance.EditorTheme == "nord" }},
+		{name: "font family", key: "appearance.editor_font_family", value: " JetBrains Mono ", check: func(c *Config) bool { return c.Appearance.EditorFontFamily == "JetBrains Mono" }},
+		{name: "font size", key: "appearance.editor_font_size", value: "18", check: func(c *Config) bool { return c.Appearance.EditorFontSize == 18 }},
+		{name: "line numbers", key: "appearance.line_numbers", value: "false", check: func(c *Config) bool { return !c.Appearance.LineNumbers }},
+		{name: "bad theme", key: "appearance.theme", value: "auto", wantErr: true},
+		{name: "bad editor theme", key: "appearance.editor_theme", value: "monokai", wantErr: true},
+		{name: "font size not a number", key: "appearance.editor_font_size", value: "big", wantErr: true},
+		{name: "font size out of range", key: "appearance.editor_font_size", value: "40", wantErr: true},
+		{name: "bad bool", key: "appearance.line_numbers", value: "maybe", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := DefaultConfig()
+			err := SetValue(cfg, tt.key, tt.value)
+			if tt.wantErr {
+				if err == nil {
+					t.Fatalf("SetValue(%q, %q) = nil, want error", tt.key, tt.value)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("SetValue: %v", err)
+			}
+			if !tt.check(cfg) {
+				t.Errorf("SetValue(%q, %q) did not apply: %+v", tt.key, tt.value, cfg.Appearance)
+			}
+		})
+	}
+}
+
+func TestSaveConfig_RoundTripsAppearance(t *testing.T) {
+	writeConfig(t, "")
+	cfg := DefaultConfig()
+	cfg.Appearance = AppearanceConfig{Theme: "light", EditorTheme: "github-dark", EditorFontFamily: "Menlo", EditorFontSize: 12, LineNumbers: false}
+	if err := SaveConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.Appearance != cfg.Appearance {
+		t.Errorf("round trip Appearance = %+v, want %+v", loaded.Appearance, cfg.Appearance)
+	}
+}

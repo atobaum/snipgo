@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -17,7 +18,95 @@ const (
 	ConflictRemote = "remote"
 
 	defaultSyncIntervalMinutes = 10
+
+	ThemeLight  = "light"
+	ThemeDark   = "dark"
+	ThemeSystem = "system"
+
+	EditorThemeDefault = "default"
+
+	defaultEditorFontSize = 14
+	minEditorFontSize     = 8
+	maxEditorFontSize     = 32
 )
+
+// EditorThemes lists the editor themes the GUI can render. "default" follows the app theme.
+var EditorThemes = []string{
+	EditorThemeDefault, "github-light", "github-dark", "dracula", "nord", "solarized-light", "solarized-dark",
+}
+
+// AppearanceConfig controls the GUI theme and editor display.
+type AppearanceConfig struct {
+	Theme            string `yaml:"theme" json:"theme"`
+	EditorTheme      string `yaml:"editor_theme" json:"editorTheme"`
+	EditorFontFamily string `yaml:"editor_font_family" json:"editorFontFamily"`
+	EditorFontSize   int    `yaml:"editor_font_size" json:"editorFontSize"`
+	LineNumbers      bool   `yaml:"line_numbers" json:"lineNumbers"`
+}
+
+func DefaultAppearanceConfig() AppearanceConfig {
+	return AppearanceConfig{
+		Theme:          ThemeSystem,
+		EditorTheme:    EditorThemeDefault,
+		EditorFontSize: defaultEditorFontSize,
+		LineNumbers:    true,
+	}
+}
+
+func validTheme(t string) bool {
+	return t == ThemeLight || t == ThemeDark || t == ThemeSystem
+}
+
+func validEditorTheme(t string) bool {
+	return slices.Contains(EditorThemes, t)
+}
+
+func validEditorFontSize(n int) bool {
+	return n >= minEditorFontSize && n <= maxEditorFontSize
+}
+
+func validEditorFontFamily(f string) bool {
+	return !strings.ContainsAny(f, "\r\n")
+}
+
+// ValidateAppearance rejects values a user tries to save.
+func ValidateAppearance(a AppearanceConfig) error {
+	if !validTheme(a.Theme) {
+		return fmt.Errorf("theme must be one of light, dark, system, got %q", a.Theme)
+	}
+	if !validEditorTheme(a.EditorTheme) {
+		return fmt.Errorf("editor theme must be one of %s, got %q", strings.Join(EditorThemes, ", "), a.EditorTheme)
+	}
+	if !validEditorFontSize(a.EditorFontSize) {
+		return fmt.Errorf("editor font size must be between %d and %d, got %d", minEditorFontSize, maxEditorFontSize, a.EditorFontSize)
+	}
+	if !validEditorFontFamily(a.EditorFontFamily) {
+		return fmt.Errorf("editor font family must be a single line, got %q", a.EditorFontFamily)
+	}
+	return nil
+}
+
+// NormalizeAppearance replaces invalid values from a config file with defaults.
+func NormalizeAppearance(a AppearanceConfig) AppearanceConfig {
+	def := DefaultAppearanceConfig()
+	if !validTheme(a.Theme) {
+		slog.Warn("invalid appearance.theme, using default", "value", a.Theme, "default", def.Theme)
+		a.Theme = def.Theme
+	}
+	if !validEditorTheme(a.EditorTheme) {
+		slog.Warn("invalid appearance.editor_theme, using default", "value", a.EditorTheme, "default", def.EditorTheme)
+		a.EditorTheme = def.EditorTheme
+	}
+	if !validEditorFontSize(a.EditorFontSize) {
+		slog.Warn("invalid appearance.editor_font_size, using default", "value", a.EditorFontSize, "default", def.EditorFontSize)
+		a.EditorFontSize = def.EditorFontSize
+	}
+	if !validEditorFontFamily(a.EditorFontFamily) {
+		slog.Warn("invalid appearance.editor_font_family, using default", "value", a.EditorFontFamily)
+		a.EditorFontFamily = def.EditorFontFamily
+	}
+	return a
+}
 
 // SyncConfig controls git sync of the data directory.
 type SyncConfig struct {
@@ -80,6 +169,34 @@ func SetValue(cfg *Config, key, value string) error {
 			return fmt.Errorf("sync.conflict must be one of manual, local, remote, got %q", value)
 		}
 		cfg.Sync.Conflict = value
+	case "appearance.theme":
+		if !validTheme(value) {
+			return fmt.Errorf("appearance.theme must be one of light, dark, system, got %q", value)
+		}
+		cfg.Appearance.Theme = value
+	case "appearance.editor_theme":
+		if !validEditorTheme(value) {
+			return fmt.Errorf("appearance.editor_theme must be one of %s, got %q", strings.Join(EditorThemes, ", "), value)
+		}
+		cfg.Appearance.EditorTheme = value
+	case "appearance.editor_font_family":
+		family := strings.TrimSpace(value)
+		if !validEditorFontFamily(family) {
+			return fmt.Errorf("appearance.editor_font_family must be a single line, got %q", value)
+		}
+		cfg.Appearance.EditorFontFamily = family
+	case "appearance.editor_font_size":
+		n, err := strconv.Atoi(strings.TrimSpace(value))
+		if err != nil || !validEditorFontSize(n) {
+			return fmt.Errorf("appearance.editor_font_size must be an integer between %d and %d, got %q", minEditorFontSize, maxEditorFontSize, value)
+		}
+		cfg.Appearance.EditorFontSize = n
+	case "appearance.line_numbers":
+		b, err := strconv.ParseBool(strings.TrimSpace(value))
+		if err != nil {
+			return fmt.Errorf("appearance.line_numbers must be true or false, got %q", value)
+		}
+		cfg.Appearance.LineNumbers = b
 	default:
 		return fmt.Errorf("unknown configuration key: %s", key)
 	}
@@ -88,8 +205,9 @@ func SetValue(cfg *Config, key, value string) error {
 
 // Config holds the application configuration
 type Config struct {
-	DataDirectory string     `yaml:"data_directory"`
-	Sync          SyncConfig `yaml:"sync"`
+	DataDirectory string           `yaml:"data_directory"`
+	Sync          SyncConfig       `yaml:"sync"`
+	Appearance    AppearanceConfig `yaml:"appearance"`
 }
 
 // DefaultConfig returns the default configuration
@@ -97,6 +215,7 @@ func DefaultConfig() *Config {
 	return &Config{
 		DataDirectory: "~/.config/snipgo/snippets",
 		Sync:          DefaultSyncConfig(),
+		Appearance:    DefaultAppearanceConfig(),
 	}
 }
 
@@ -126,7 +245,7 @@ func LoadConfig() (*Config, error) {
 		return config, fmt.Errorf("failed to read config file: %w", err)
 	}
 
-	fileConfig := &Config{Sync: DefaultSyncConfig()}
+	fileConfig := &Config{Sync: DefaultSyncConfig(), Appearance: DefaultAppearanceConfig()}
 	if err := yaml.Unmarshal(data, fileConfig); err != nil {
 		return config, fmt.Errorf("failed to parse config file: %w", err)
 	}
@@ -137,6 +256,7 @@ func LoadConfig() (*Config, error) {
 	}
 
 	config.Sync = NormalizeSync(fileConfig.Sync)
+	config.Appearance = NormalizeAppearance(fileConfig.Appearance)
 
 	config.DataDirectory = expandPath(config.DataDirectory)
 	return config, nil

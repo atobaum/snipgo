@@ -1,21 +1,26 @@
 import { useState, useEffect } from "react";
 import { app, onSyncStatus } from "../bridge";
-import { SyncSettings, SyncStatus } from "../types";
+import { AppearanceSettings, SyncSettings, SyncStatus } from "../types";
 import { SyncSettingsSection } from "./SyncSettingsSection";
+import { AppearanceSettingsSection } from "./AppearanceSettingsSection";
+import { MAX_EDITOR_FONT_SIZE, MIN_EDITOR_FONT_SIZE } from "../constants/appearance";
 
 const EMPTY_STATUS: SyncStatus = { lastRunAt: "", ok: false, manual: false, summary: "", errorKind: "", message: "", conflictFiles: [], paused: false };
 
 interface SettingsPageProps {
   onClose: () => void;
   onSettingsChange: () => void;
+  onAppearanceChange?: (settings: AppearanceSettings) => void;
 }
 
-export function SettingsPage({ onClose, onSettingsChange }: SettingsPageProps) {
+export function SettingsPage({ onClose, onSettingsChange, onAppearanceChange }: SettingsPageProps) {
   const [configPath, setConfigPath] = useState("");
   const [dataDirectory, setDataDirectory] = useState("");
   const [originalDataDirectory, setOriginalDataDirectory] = useState("");
   const [sync, setSync] = useState<SyncSettings | null>(null);
   const [originalSync, setOriginalSync] = useState<SyncSettings | null>(null);
+  const [appearance, setAppearance] = useState<AppearanceSettings | null>(null);
+  const [originalAppearance, setOriginalAppearance] = useState<AppearanceSettings | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(EMPTY_STATUS);
   const [syncing, setSyncing] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -33,6 +38,13 @@ export function SettingsPage({ onClose, onSettingsChange }: SettingsPageProps) {
         setConfigPath(configPathResult);
         setDataDirectory(dataDirectoryResult);
         setOriginalDataDirectory(dataDirectoryResult);
+        try {
+          const appearanceResult = await app.GetAppearanceSettings();
+          setAppearance(appearanceResult);
+          setOriginalAppearance(appearanceResult);
+        } catch (err) {
+          setError(`Failed to load appearance settings: ${err instanceof Error ? err.message : String(err)}`);
+        }
         try {
           const [syncResult, statusResult] = await Promise.all([
             app.GetSyncSettings(),
@@ -68,7 +80,8 @@ export function SettingsPage({ onClose, onSettingsChange }: SettingsPageProps) {
 
   const dataDirDirty = dataDirectory !== originalDataDirectory;
   const syncDirty = JSON.stringify(sync) !== JSON.stringify(originalSync);
-  const isDirty = dataDirDirty || syncDirty;
+  const appearanceDirty = JSON.stringify(appearance) !== JSON.stringify(originalAppearance);
+  const isDirty = dataDirDirty || syncDirty || appearanceDirty;
 
   const handleSave = async () => {
     if (!isDirty) {
@@ -77,6 +90,15 @@ export function SettingsPage({ onClose, onSettingsChange }: SettingsPageProps) {
     }
     if (sync && (!Number.isInteger(sync.intervalMinutes) || sync.intervalMinutes < 1)) {
       setError("Interval must be at least 1 minute");
+      return;
+    }
+    if (
+      appearance &&
+      (!Number.isInteger(appearance.editorFontSize) ||
+        appearance.editorFontSize < MIN_EDITOR_FONT_SIZE ||
+        appearance.editorFontSize > MAX_EDITOR_FONT_SIZE)
+    ) {
+      setError(`Font size must be between ${MIN_EDITOR_FONT_SIZE} and ${MAX_EDITOR_FONT_SIZE}`);
       return;
     }
 
@@ -91,6 +113,12 @@ export function SettingsPage({ onClose, onSettingsChange }: SettingsPageProps) {
       if (syncDirty && sync) {
         await app.SaveSyncSettings(sync);
         setOriginalSync(sync);
+      }
+      if (appearanceDirty && appearance) {
+        const saved = { ...appearance, editorFontFamily: appearance.editorFontFamily.trim() };
+        await app.SaveAppearanceSettings(saved);
+        setOriginalAppearance(saved);
+        onAppearanceChange?.(saved);
       }
       onClose();
     } catch (err) {
@@ -139,7 +167,7 @@ export function SettingsPage({ onClose, onSettingsChange }: SettingsPageProps) {
         </div>
 
         {/* Content */}
-        <div className="p-6 space-y-6">
+        <div className="p-6 space-y-6 max-h-[70vh] overflow-y-auto">
           {error && (
             <div className="p-3 bg-red-50 text-red-600 rounded text-sm">
               {error}
@@ -185,6 +213,8 @@ export function SettingsPage({ onClose, onSettingsChange }: SettingsPageProps) {
               Directory where snippet files are stored
             </p>
           </div>
+
+          {appearance && <AppearanceSettingsSection value={appearance} onChange={setAppearance} />}
 
           {sync && (
             <SyncSettingsSection

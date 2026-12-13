@@ -43,9 +43,12 @@
 - **알림.** 수동 동기화는 결과를 항상 toast로 보여 줍니다. 자동 동기화는 오류만 보여 주고, 같은 오류가 반복되면 한 번만 보여 줍니다.
 - **의존.** Hot Reload
 
-### ⏳ Theme
+### ✅ Theme
 
 - **내용.** Light와 Dark 모드, 에디터 테마를 바꿀 수 있게 합니다.
+- **앱 테마.** `light`, `dark`, `system`(기본) 중에서 고릅니다. `system`은 OS 설정을 따르고, 앱이 켜진 동안 OS 설정이 바뀌어도 바로 반영합니다.
+- **에디터 표시.** 에디터 테마(`default`는 앱 테마에 맞춰 CodeMirror 밝은 테마나 어두운 테마를 씁니다. 그 밖에 `github-light`, `github-dark`, `dracula`, `nord`, `solarized-light`, `solarized-dark`), 글꼴(비우면 기본 고정폭 글꼴), 글자 크기(8~32, 기본 14), 줄 번호 표시(기본 켜짐)를 바꿉니다. 글꼴과 글자 크기는 Raw Mode에도 적용합니다.
+- **설정.** `config.yaml`의 `appearance` 블록에 저장합니다. GUI 설정의 Appearance 섹션이나 `snipgo config set appearance.theme dark`처럼 `appearance.theme`, `appearance.editor_theme`, `appearance.editor_font_family`, `appearance.editor_font_size`, `appearance.line_numbers` 키로 바꿉니다. 파일에 잘못된 값이 있으면 경고를 남기고 기본값을 씁니다.
 
 ### ✅ Image Export
 

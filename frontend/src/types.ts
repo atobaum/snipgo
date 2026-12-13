@@ -30,6 +30,25 @@ export interface SyncStatus {
 
 export type SyncConflict = "manual" | "local" | "remote";
 
+export type ThemeMode = "light" | "dark" | "system";
+
+export type EditorThemeId =
+  | "default"
+  | "github-light"
+  | "github-dark"
+  | "dracula"
+  | "nord"
+  | "solarized-light"
+  | "solarized-dark";
+
+export interface AppearanceSettings {
+  theme: ThemeMode;
+  editorTheme: EditorThemeId;
+  editorFontFamily: string;
+  editorFontSize: number;
+  lineNumbers: boolean;
+}
+
 export interface SyncSettings {
   enabled: boolean;
   intervalMinutes: number;

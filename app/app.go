@@ -245,6 +245,29 @@ func (a *App) SaveSyncSettings(s config.SyncConfig) error {
 	return nil
 }
 
+func (a *App) GetAppearanceSettings() (config.AppearanceConfig, error) {
+	cfg, err := config.LoadConfig()
+	if err != nil {
+		return config.AppearanceConfig{}, fmt.Errorf("failed to load config: %w", err)
+	}
+	return cfg.Appearance, nil
+}
+
+func (a *App) SaveAppearanceSettings(s config.AppearanceConfig) error {
+	if err := config.ValidateAppearance(s); err != nil {
+		return err
+	}
+	cfg, err := config.LoadConfig()
+	if err != nil {
+		return fmt.Errorf("failed to load config: %w", err)
+	}
+	cfg.Appearance = s
+	if err := config.SaveConfig(cfg); err != nil {
+		return fmt.Errorf("failed to save config: %w", err)
+	}
+	return nil
+}
+
 // closeWatcher must be called with watcherMu held.
 func (a *App) closeWatcher() {
 	if a.watcher == nil {

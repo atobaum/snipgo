@@ -21,8 +21,12 @@ vi.mock("../bridge", () => ({
     SaveSyncSettings: vi.fn().mockResolvedValue(undefined),
     GetSyncStatus: vi.fn(),
     SyncNow: vi.fn(),
+    GetAppearanceSettings: vi.fn(),
+    SaveAppearanceSettings: vi.fn().mockResolvedValue(undefined),
   },
 }));
+
+const DEFAULT_APPEARANCE = { theme: "system", editorTheme: "default", editorFontFamily: "", editorFontSize: 14, lineNumbers: true } as const;
 
 describe("SettingsPage sync", () => {
   beforeEach(async () => {
@@ -31,6 +35,7 @@ describe("SettingsPage sync", () => {
     vi.mocked(app.GetSyncSettings).mockResolvedValue({ enabled: false, intervalMinutes: 10, conflict: "manual" });
     vi.mocked(app.GetSyncStatus).mockResolvedValue({ lastRunAt: "", ok: false, manual: false, summary: "", errorKind: "", message: "", conflictFiles: [], paused: false });
     vi.mocked(app.SyncNow).mockResolvedValue({ lastRunAt: "2026-10-15T21:50:00Z", ok: true, manual: true, summary: "Synced: pushed", errorKind: "", message: "", conflictFiles: [], paused: false });
+    vi.mocked(app.GetAppearanceSettings).mockResolvedValue({ ...DEFAULT_APPEARANCE });
   });
 
   it("saves changed sync settings without touching the data directory", async () => {
@@ -101,5 +106,55 @@ describe("SettingsPage sync", () => {
     expect(screen.getByText("a.md")).toBeInTheDocument();
     unmount();
     expect(unsubscribeSyncStatus).toHaveBeenCalled();
+  });
+});
+
+describe("SettingsPage appearance", () => {
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    const { app } = await import("../bridge");
+    vi.mocked(app.GetSyncSettings).mockResolvedValue({ enabled: false, intervalMinutes: 10, conflict: "manual" });
+    vi.mocked(app.GetSyncStatus).mockResolvedValue({ lastRunAt: "", ok: false, manual: false, summary: "", errorKind: "", message: "", conflictFiles: [], paused: false });
+    vi.mocked(app.GetAppearanceSettings).mockResolvedValue({ ...DEFAULT_APPEARANCE });
+  });
+
+  it("saves changed appearance settings and reports them", async () => {
+    const { app } = await import("../bridge");
+    const onAppearanceChange = vi.fn();
+    render(<SettingsPage onClose={vi.fn()} onSettingsChange={vi.fn()} onAppearanceChange={onAppearanceChange} />);
+
+    await userEvent.selectOptions(await screen.findByLabelText("Theme"), "dark");
+    await userEvent.selectOptions(screen.getByLabelText("Editor theme"), "dracula");
+    await userEvent.type(screen.getByLabelText("Font family"), "  Fira Code ");
+    const size = screen.getByLabelText("Font size");
+    await userEvent.clear(size);
+    await userEvent.type(size, "16");
+    await userEvent.click(screen.getByLabelText("Line numbers"));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    const saved = { theme: "dark", editorTheme: "dracula", editorFontFamily: "Fira Code", editorFontSize: 16, lineNumbers: false };
+    await waitFor(() => expect(app.SaveAppearanceSettings).toHaveBeenCalledWith(saved));
+    expect(onAppearanceChange).toHaveBeenCalledWith(saved);
+    expect(app.SaveSyncSettings).not.toHaveBeenCalled();
+  });
+
+  it("rejects a font size out of range", async () => {
+    const { app } = await import("../bridge");
+    render(<SettingsPage onClose={vi.fn()} onSettingsChange={vi.fn()} />);
+    const size = await screen.findByLabelText("Font size");
+    await userEvent.clear(size);
+    await userEvent.type(size, "40");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Font size must be between 8 and 32")).toBeInTheDocument();
+    expect(app.SaveAppearanceSettings).not.toHaveBeenCalled();
+  });
+
+  it("keeps other settings usable when appearance settings fail to load", async () => {
+    const { app } = await import("../bridge");
+    vi.mocked(app.GetAppearanceSettings).mockRejectedValue("bad config");
+    render(<SettingsPage onClose={vi.fn()} onSettingsChange={vi.fn()} />);
+    expect(await screen.findByLabelText("Automatic sync")).toBeInTheDocument();
+    expect(screen.getByText("Failed to load appearance settings: bad config")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Theme")).not.toBeInTheDocument();
   });
 });
