@@ -21,15 +21,16 @@
 - `constants/editor.ts`: `languageExtensions` is typed `Record<string, LanguageSupport>` so the parser can be reached. CodeMirror still accepts the values as extensions.
 - `utils/highlight.ts`: `highlightLines(code, language)` uses `highlightCode` + `classHighlighter` and returns tokens per line.
 - `components/SnippetImage.tsx`: the image layout with inline styles, so `html-to-image` does not depend on stylesheet cloning.
-- `components/ActionButtons.tsx`: renders `SnippetImage` off screen only while an export runs, calls `toPng(node, { pixelRatio: 2, skipFonts: true })`, then `SaveImage` or `CopyImageToClipboard`. Results and errors use the native alert dialog like the existing copy action.
+- `components/ActionButtons.tsx`: renders `SnippetImage` off screen only while an export runs, calls `toPng(node, { pixelRatio: 2, skipFonts: true })`, then saves or copies. Results and errors use the native alert dialog like the existing copy action.
+- Copy as image tries the browser Clipboard API first. `utils/imageClipboard.ts` `startClipboardImageWrite()` runs in the click handler and calls `navigator.clipboard.write([new ClipboardItem({ "image/png": promise })])` synchronously, because WebKit only allows the write inside the user gesture. The PNG blob promise is resolved after `toPng` finishes (`dataUrlToBlob`). If `ClipboardItem` or `navigator.clipboard.write` is missing, or the write throws or rejects, it falls back to the Go `CopyImageToClipboard` (`osascript`). A render failure rejects the pending blob so the write ends without copying.
 
 ## Tests
 - `internal/imageexport/imageexport_test.go`: data URL decoding, file names, extension handling, and AppleScript quoting.
 - `utils/highlight.test.ts`: line splitting, highlight classes, case-insensitive language, plain text fallback.
-- `components/ActionButtons.test.tsx`: save, canceled save, copy, render failure (`html-to-image` and the bridge are mocked).
+- `components/ActionButtons.test.tsx`: save, canceled save, copy without the Clipboard API (Go fallback), render failure, and with a stubbed Clipboard API: write started in the click with a `image/png` blob and no Go call, write rejection falling back to Go, render failure without copying (`html-to-image` and the bridge are mocked).
 
 ## Known Limitations
-- Not checked visually in the running app. The PNG output and the macOS clipboard path were not exercised end to end. Only unit tests and `wails build` were run.
+- Not checked visually in the running app. The PNG output, the WKWebView Clipboard API path, and the macOS `osascript` fallback were not exercised end to end. Only unit tests and `wails build` were run.
 - `skipFonts: true` skips embedding web fonts. The image uses system fonts (Menlo / -apple-system), so this only matters if a web font is added later.
-- Image clipboard copy works only on macOS, the only platform the GUI is released for.
+- The Go fallback works only on macOS, the only platform the GUI is released for. Other platforms depend on the Clipboard API.
 - No theme, background, or padding options yet.

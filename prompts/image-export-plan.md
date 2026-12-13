@@ -14,7 +14,7 @@
 - The image node is rendered off screen only while an export runs, so the editor DOM is unchanged the rest of the time.
 - Syntax highlighting reuses the CodeMirror language parsers already in `constants/editor.ts` and `highlightCode` + `classHighlighter` from `@lezer/highlight`. Colors are applied as inline styles so `html-to-image` does not depend on stylesheet cloning. Languages without a parser are shown as plain text, as in the editor.
 - Saving goes through Go because the webview cannot write files. `SaveImage(dataURL, title)` opens `runtime.SaveFileDialog`, decodes the data URL, checks the PNG signature, and writes the file.
-- Wails v2 runtime clipboard only supports text. `CopyImageToClipboard(dataURL)` writes a temp PNG and sets the clipboard with `osascript` (`«class PNGf»`) on macOS, which is the only platform the GUI is released for. Other platforms return an error. The browser Clipboard API was not used because image support and user activation rules in WKWebView are not guaranteed after the async PNG render.
+- Copy tries the browser Clipboard API first: `navigator.clipboard.write` with a `ClipboardItem` whose PNG is a `Promise<Blob>`, started synchronously in the click so WebKit's user gesture rule is met. Wails v2 runtime clipboard only supports text, so the fallback `CopyImageToClipboard(dataURL)` writes a temp PNG and sets the clipboard with `osascript` (`«class PNGf»`) on macOS, which is the only platform the GUI is released for. Other platforms return an error from the fallback.
 - Decoding, file name and extension handling live in a new `internal/imageexport` package so they can be unit tested without Wails.
 
 ## Implementation Steps

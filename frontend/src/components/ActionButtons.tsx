@@ -4,6 +4,7 @@ import { useClickOutside } from "../hooks/useClickOutside";
 import { app } from "../bridge";
 import { Variable } from "../types";
 import { SnippetImage } from "./SnippetImage";
+import { dataUrlToBlob, PendingClipboardImage, startClipboardImageWrite } from "../utils/imageClipboard";
 
 type ImageExportAction = "save" | "copy";
 
@@ -28,6 +29,7 @@ export function ActionButtons({
   const menuRef = useRef<HTMLDivElement>(null);
   const [imageExport, setImageExport] = useState<ImageExportAction | null>(null);
   const imageRef = useRef<HTMLDivElement>(null);
+  const pendingClipboardRef = useRef<PendingClipboardImage | null>(null);
 
   useClickOutside(
     menuRef,
@@ -39,6 +41,8 @@ export function ActionButtons({
   useEffect(() => {
     const node = imageRef.current;
     if (!imageExport || !node) return;
+    const clipboard = pendingClipboardRef.current;
+    pendingClipboardRef.current = null;
     const run = async () => {
       try {
         const dataUrl = await toPng(node, { pixelRatio: 2, skipFonts: true });
@@ -46,10 +50,14 @@ export function ActionButtons({
           const path = await app.SaveImage(dataUrl, title);
           if (path) app.AlertDialog("SnipGo", `Saved image to ${path}`);
         } else {
-          await app.CopyImageToClipboard(dataUrl);
+          clipboard?.provide(dataUrlToBlob(dataUrl));
+          if (!clipboard || !(await clipboard.written)) {
+            await app.CopyImageToClipboard(dataUrl);
+          }
           app.AlertDialog("SnipGo", "Copied image to clipboard!");
         }
       } catch (err) {
+        clipboard?.cancel(err);
         app.AlertDialog("SnipGo", "Failed to export image: " + (err instanceof Error ? err.message : String(err)));
       } finally {
         setImageExport(null);
@@ -60,6 +68,7 @@ export function ActionButtons({
 
   const startImageExport = (action: ImageExportAction) => {
     setShowMoreMenu(false);
+    if (action === "copy") pendingClipboardRef.current = startClipboardImageWrite();
     setImageExport(action);
   };
 
