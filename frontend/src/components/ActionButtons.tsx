@@ -1,29 +1,67 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
+import { toPng } from "html-to-image";
 import { useClickOutside } from "../hooks/useClickOutside";
 import { app } from "../bridge";
 import { Variable } from "../types";
+import { SnippetImage } from "./SnippetImage";
+
+type ImageExportAction = "save" | "copy";
 
 interface ActionButtonsProps {
+  title: string;
   body: string;
+  language: string;
   snippetId: string;
   onDelete: () => void;
   onCopyWithVariables: (variables: Variable[]) => void;
 }
 
 export function ActionButtons({
+  title,
   body,
+  language,
   snippetId,
   onDelete,
   onCopyWithVariables,
 }: ActionButtonsProps) {
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const [imageExport, setImageExport] = useState<ImageExportAction | null>(null);
+  const imageRef = useRef<HTMLDivElement>(null);
 
   useClickOutside(
     menuRef,
     useCallback(() => setShowMoreMenu(false), []),
     showMoreMenu
   );
+
+  // The image node only exists while an export runs, so the export starts once it is rendered.
+  useEffect(() => {
+    const node = imageRef.current;
+    if (!imageExport || !node) return;
+    const run = async () => {
+      try {
+        const dataUrl = await toPng(node, { pixelRatio: 2, skipFonts: true });
+        if (imageExport === "save") {
+          const path = await app.SaveImage(dataUrl, title);
+          if (path) app.AlertDialog("SnipGo", `Saved image to ${path}`);
+        } else {
+          await app.CopyImageToClipboard(dataUrl);
+          app.AlertDialog("SnipGo", "Copied image to clipboard!");
+        }
+      } catch (err) {
+        app.AlertDialog("SnipGo", "Failed to export image: " + (err instanceof Error ? err.message : String(err)));
+      } finally {
+        setImageExport(null);
+      }
+    };
+    run();
+  }, [imageExport, title]);
+
+  const startImageExport = (action: ImageExportAction) => {
+    setShowMoreMenu(false);
+    setImageExport(action);
+  };
 
   const handleCopyToClipboard = async () => {
     try {
@@ -63,7 +101,21 @@ export function ActionButtons({
           &#8942;
         </button>
         {showMoreMenu && (
-          <div className="absolute right-0 mt-1 bg-white border border-gray-200 rounded shadow-lg z-10 min-w-[120px]">
+          <div className="absolute right-0 mt-1 bg-white border border-gray-200 rounded shadow-lg z-10 min-w-[160px]">
+            <button
+              onClick={() => startImageExport("save")}
+              disabled={imageExport !== null}
+              className="w-full px-4 py-2 text-left text-gray-700 hover:bg-gray-50"
+            >
+              Export image...
+            </button>
+            <button
+              onClick={() => startImageExport("copy")}
+              disabled={imageExport !== null}
+              className="w-full px-4 py-2 text-left text-gray-700 hover:bg-gray-50"
+            >
+              Copy as image
+            </button>
             <button
               onClick={() => {
                 setShowMoreMenu(false);
@@ -76,6 +128,11 @@ export function ActionButtons({
           </div>
         )}
       </div>
+      {imageExport && (
+        <div aria-hidden style={{ position: "fixed", left: -10000, top: 0 }}>
+          <SnippetImage ref={imageRef} title={title} body={body} language={language} />
+        </div>
+      )}
     </div>
   );
 }

@@ -46,6 +46,8 @@ export interface App {
   DeleteSnippet(id: string): Promise<void>;
   SearchSnippets(query: string): Promise<Snippet[]>;
   CopyToClipboard(text: string): Promise<void>;
+  SaveImage(dataUrl: string, title: string): Promise<string>;
+  CopyImageToClipboard(dataUrl: string): Promise<void>;
   ReloadSnippets(): Promise<void>;
   GetAllTags(): Promise<string[]>;
   CreateSnippet(title: string): Promise<Snippet>;
@@ -87,6 +89,8 @@ export const app: App = {
     return result.map(convertSnippet);
   },
   CopyToClipboard: WailsApp.CopyToClipboard,
+  SaveImage: WailsApp.SaveImage,
+  CopyImageToClipboard: WailsApp.CopyImageToClipboard,
   ReloadSnippets: WailsApp.ReloadSnippets,
   GetAllTags: WailsApp.GetAllTags,
   CreateSnippet: async (title: string) => {
