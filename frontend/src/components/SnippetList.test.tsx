@@ -194,6 +194,64 @@ describe('SnippetList', () => {
       });
     });
   });
+  describe('즐겨찾기 필터와 정렬', () => {
+    const titles = () => screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+
+    beforeEach(() => {
+      localStorage.clear();
+    });
+
+    it('Favorites only를 켜면 즐겨찾기만 보여 준다', async () => {
+      const user = userEvent.setup();
+      render(<SnippetList {...defaultProps} />);
+      await waitFor(() => expect(screen.getByText('Second Snippet')).toBeInTheDocument());
+
+      await user.click(screen.getByRole('button', { name: 'Favorites only' }));
+
+      expect(screen.getByText('First Snippet')).toBeInTheDocument();
+      expect(screen.queryByText('Second Snippet')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Favorites only' })).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('Favorites first를 켜면 정렬 순서와 상관없이 즐겨찾기를 위에 둔다', async () => {
+      const user = userEvent.setup();
+      render(<SnippetList {...defaultProps} />);
+      await waitFor(() => expect(titles()).toEqual(['Second Snippet', 'First Snippet']));
+
+      await user.click(screen.getByRole('button', { name: 'Favorites first' }));
+
+      expect(titles()).toEqual(['First Snippet', 'Second Snippet']);
+    });
+
+    it('즐겨찾기가 없어도 툴바를 남겨 필터를 끌 수 있다', async () => {
+      const { app } = await import('../bridge');
+      vi.mocked(app.GetAllSnippets).mockResolvedValue([mockSnippets[1]]);
+      const user = userEvent.setup();
+      render(<SnippetList {...defaultProps} />);
+      await waitFor(() => expect(screen.getByText('Second Snippet')).toBeInTheDocument());
+
+      await user.click(screen.getByRole('button', { name: 'Favorites only' }));
+      expect(screen.getByText('No snippets found.')).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Favorites only' }));
+      expect(screen.getByText('Second Snippet')).toBeInTheDocument();
+    });
+
+    it('설정을 localStorage에 저장하고 다시 열 때 불러온다', async () => {
+      const user = userEvent.setup();
+      const { unmount } = render(<SnippetList {...defaultProps} />);
+      await waitFor(() => expect(screen.getByText('Second Snippet')).toBeInTheDocument());
+      await user.click(screen.getByRole('button', { name: 'Favorites only' }));
+      await user.click(screen.getByRole('button', { name: 'Favorites first' }));
+      unmount();
+
+      render(<SnippetList {...defaultProps} />);
+      await waitFor(() => expect(screen.getByText('First Snippet')).toBeInTheDocument());
+      expect(screen.queryByText('Second Snippet')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Favorites first' })).toHaveAttribute('aria-pressed', 'true');
+    });
+  });
+
   describe('컨텍스트 메뉴', () => {
     const openContextMenu = async (title: string) => {
       await waitFor(() => expect(screen.getByText(title)).toBeInTheDocument());

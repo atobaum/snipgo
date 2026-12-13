@@ -19,9 +19,11 @@
 - **클립보드와 stdin 입력.** `-c/--clipboard`이면 클립보드에서, stdin이 파이프이면 stdin에서 본문을 읽습니다. 끝의 줄바꿈 하나만 지우고 나머지는 그대로 저장합니다. `-t`까지 주면 프롬프트 없이 끝나므로 `pbpaste | snipgo new -t "List ports" --tags net,mac -L bash`처럼 한 줄로 저장할 수 있습니다.
 - **충돌 규칙.** `--clipboard`와 파이프 stdin, `--clipboard`나 파이프 stdin과 `-m`, `-m`과 `-e`는 함께 쓸 수 없습니다. stdin이 파이프인데 `-t`가 없으면 제목을 `/dev/tty`로 묻고, 터미널이 없으면 `-t`를 쓰라는 오류를 냅니다.
 
-### ⏳ GUI Favorite Filter & Sort
+### ✅ GUI Favorite Filter & Sort
 
 - **내용.** 즐겨찾기만 보기, 즐겨찾기를 위로 올리는 정렬을 지원합니다.
+- **화면.** 목록 위 정렬 줄의 `★ only` 버튼은 즐겨찾기만 보여 주고, `★ first` 버튼은 즐겨찾기를 위로 올립니다. 즐겨찾기 안과 나머지 안에서는 고른 정렬 기준과 방향을 그대로 따릅니다. 태그 필터, 검색과 함께 쓸 수 있습니다.
+- **저장.** 두 설정은 정렬 설정처럼 이 기기의 `localStorage`에 저장되어 다시 열어도 유지됩니다.
 
 ## Phase 3: Polish
 
