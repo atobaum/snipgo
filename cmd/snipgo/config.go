@@ -52,7 +52,7 @@ var configShowCmd = &cobra.Command{
 var configSetCmd = &cobra.Command{
 	Use:   "set [key] [value]",
 	Short: "Set a configuration value",
-	Long:  "Set a configuration value. Available keys: data_directory, sync.enabled, sync.interval_minutes, sync.conflict",
+	Long:  "Set a configuration value. Available keys: data_directory, sync.enabled, sync.interval_minutes, sync.conflict, appearance.theme, appearance.editor_theme, appearance.editor_font_family, appearance.editor_font_size, appearance.line_numbers",
 	Args:  cobra.ExactArgs(2),
 	RunE:  runConfigSet,
 }
@@ -89,6 +89,11 @@ func runConfigShow(cmd *cobra.Command, args []string) error {
 	fmt.Printf("  Sync Enabled: %t\n", cfg.Sync.Enabled)
 	fmt.Printf("  Sync Interval: %d minutes\n", cfg.Sync.IntervalMinutes)
 	fmt.Printf("  Sync Conflict: %s\n", cfg.Sync.Conflict)
+	fmt.Printf("  Theme: %s\n", cfg.Appearance.Theme)
+	fmt.Printf("  Editor Theme: %s\n", cfg.Appearance.EditorTheme)
+	fmt.Printf("  Editor Font Family: %s\n", cfg.Appearance.EditorFontFamily)
+	fmt.Printf("  Editor Font Size: %d\n", cfg.Appearance.EditorFontSize)
+	fmt.Printf("  Line Numbers: %t\n", cfg.Appearance.LineNumbers)
 
 	return nil
 }

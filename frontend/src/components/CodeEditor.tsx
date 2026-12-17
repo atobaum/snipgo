@@ -1,6 +1,9 @@
+import { useContext } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { EditorView } from "@codemirror/view";
 import { languageExtensions } from "../constants/editor";
+import { editorTheme } from "../constants/appearance";
+import { AppearanceContext } from "../contexts/AppearanceContext";
 
 interface CodeEditorProps {
   body: string;
@@ -19,9 +22,12 @@ export function CodeEditor({
   rawMode,
   rawContent,
 }: CodeEditorProps) {
+  const { settings, isDark } = useContext(AppearanceContext);
   const languageExtension = language
     ? languageExtensions[language.toLowerCase()]
     : undefined;
+  const fontSize = `${settings.editorFontSize}px`;
+  const fontFamily = settings.editorFontFamily || undefined;
 
   if (rawMode) {
     return (
@@ -29,7 +35,7 @@ export function CodeEditor({
         value={rawContent}
         readOnly
         className="w-full h-full p-4 font-mono text-sm border-none outline-none resize-none"
-        style={{ whiteSpace: wordWrap ? "pre-wrap" : "pre" }}
+        style={{ whiteSpace: wordWrap ? "pre-wrap" : "pre", fontSize, fontFamily }}
       />
     );
   }
@@ -42,13 +48,13 @@ export function CodeEditor({
         ...(languageExtension ? [languageExtension] : []),
         ...(wordWrap ? [EditorView.lineWrapping] : []),
         EditorView.theme({
-          "&": { height: "100%" },
-          ".cm-scroller": { overflow: "auto" },
+          "&": { height: "100%", fontSize },
+          ".cm-scroller": { overflow: "auto", ...(fontFamily ? { fontFamily } : {}) },
         }),
       ]}
-      theme="light"
+      theme={editorTheme(settings.editorTheme, isDark)}
       basicSetup={{
-        lineNumbers: true,
+        lineNumbers: settings.lineNumbers,
         foldGutter: true,
         dropCursor: false,
         allowMultipleSelections: false,

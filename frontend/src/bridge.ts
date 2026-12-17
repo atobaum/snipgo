@@ -2,7 +2,7 @@
 import * as WailsApp from '../wailsjs/go/app/App';
 import { EventsOn } from '../wailsjs/runtime/runtime';
 import { config, core } from '../wailsjs/go/models';
-import { Snippet, SyncSettings, SyncStatus, Variable } from './types';
+import { AppearanceSettings, Snippet, SyncSettings, SyncStatus, Variable } from './types';
 
 // Convert Wails core.Snippet to our Snippet type
 function convertSnippet(wailsSnippet: core.Snippet): Snippet {
@@ -68,6 +68,9 @@ export interface App {
   GetSyncStatus(): Promise<SyncStatus>;
   GetSyncSettings(): Promise<SyncSettings>;
   SaveSyncSettings(settings: SyncSettings): Promise<void>;
+  // Appearance
+  GetAppearanceSettings(): Promise<AppearanceSettings>;
+  SaveAppearanceSettings(settings: AppearanceSettings): Promise<void>;
 }
 
 // Use Wails generated bindings with type conversion
@@ -118,6 +121,10 @@ export const app: App = {
   GetSyncSettings: async () => (await WailsApp.GetSyncSettings()) as SyncSettings,
   SaveSyncSettings: (settings: SyncSettings) =>
     WailsApp.SaveSyncSettings(config.SyncConfig.createFrom(settings)),
+  // Appearance
+  GetAppearanceSettings: async () => (await WailsApp.GetAppearanceSettings()) as AppearanceSettings,
+  SaveAppearanceSettings: (settings: AppearanceSettings) =>
+    WailsApp.SaveAppearanceSettings(config.AppearanceConfig.createFrom(settings)),
 };
 
 const SNIPPETS_CHANGED_EVENT = 'snippets:changed';
