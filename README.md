@@ -188,6 +188,7 @@ wails dev  # Development mode
 - Tags and favorites are auto-saved immediately when changed
 - Selected snippet is highlighted in the list
 - Show only favorites (`★ only`) or sort favorites to the top (`★ first`) from the list toolbar
+- Export the open snippet as a Carbon-style PNG (window frame, title, syntax highlighting) from the editor's more menu (`⋮`): **Export image...** saves a file, **Copy as image** copies it to the clipboard (macOS)
 
 ### Dynamic Snippet Templates
 
@@ -369,7 +370,7 @@ snipgo/
 ### 📋 Phase 3: Polish (Planned)
 
 **Future Features:**
-- 📋 **Export**: Code snippet image capture (Carbon-style)
+- ✅ **Export**: Code snippet image capture (Carbon-style PNG, save to file or copy to clipboard)
 - 📋 **Interactive TUI**: Enhanced CLI with bubbletea for interactive search/select (alternative to fzf)
 - 📋 **Theme**: Light/Dark mode and editor theme customization
 

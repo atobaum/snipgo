@@ -244,7 +244,9 @@ ${form.body}`;
 
         {/* Actions */}
         <ActionButtons
+          title={form.title}
           body={form.body}
+          language={form.language}
           snippetId={snippet.id}
           onDelete={handleDelete}
           onCopyWithVariables={handleCopyWithVariables}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"snipgo/internal/core"
 	"snipgo/internal/gitsync"
 	"snipgo/internal/history"
+	"snipgo/internal/imageexport"
 	"snipgo/internal/tmpl"
 	"snipgo/internal/watcher"
 
@@ -23,6 +25,7 @@ const (
 	syncStatusEvent      = "sync:status"
 	watchDebounce        = 200 * time.Millisecond
 	syncTimeout          = 2 * time.Minute
+	clipboardTimeout     = 10 * time.Second
 )
 
 // App struct
@@ -396,6 +399,38 @@ func (a *App) BrowseForDirectory() (string, error) {
 	return runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
 		Title: "Select Snippets Directory",
 	})
+}
+
+// SaveImage asks where to save a PNG data URL and returns the saved path, or "" if canceled.
+func (a *App) SaveImage(dataURL, title string) (string, error) {
+	data, err := imageexport.DecodePNGDataURL(dataURL)
+	if err != nil {
+		return "", err
+	}
+	path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
+		Title:           "Export Image",
+		DefaultFilename: imageexport.FileName(title),
+		Filters:         []runtime.FileFilter{{DisplayName: "PNG Image (*.png)", Pattern: "*.png"}},
+	})
+	if err != nil || path == "" {
+		return "", err
+	}
+	path = imageexport.WithPNGExt(path)
+	if err := os.WriteFile(path, data, 0644); err != nil {
+		return "", fmt.Errorf("failed to write image: %w", err)
+	}
+	return path, nil
+}
+
+// CopyImageToClipboard copies a PNG data URL to the clipboard; the Wails v2 clipboard only supports text.
+func (a *App) CopyImageToClipboard(dataURL string) error {
+	data, err := imageexport.DecodePNGDataURL(dataURL)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), clipboardTimeout)
+	defer cancel()
+	return imageexport.CopyPNG(ctx, data)
 }
 
 // CreateSnippet creates a new snippet with the given title

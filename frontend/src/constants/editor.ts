@@ -3,7 +3,7 @@ import { python } from "@codemirror/lang-python";
 import { yaml } from "@codemirror/lang-yaml";
 import { json } from "@codemirror/lang-json";
 import { markdown } from "@codemirror/lang-markdown";
-import type { Extension } from "@codemirror/state";
+import type { LanguageSupport } from "@codemirror/language";
 
 export const AUTO_SAVE_DELAY = 1500; // 1.5 seconds
 
@@ -26,7 +26,7 @@ export const SUPPORTED_LANGUAGES = [
   "sql",
 ];
 
-export const languageExtensions: Record<string, Extension> = {
+export const languageExtensions: Record<string, LanguageSupport> = {
   javascript: javascript(),
   typescript: javascript({ jsx: true }),
   python: python(),
