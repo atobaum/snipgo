@@ -187,6 +187,7 @@ wails dev  # Development mode
 - Confirmation dialog when switching snippets with unsaved changes
 - Tags and favorites are auto-saved immediately when changed
 - Selected snippet is highlighted in the list
+- Show only favorites (`★ only`) or sort favorites to the top (`★ first`) from the list toolbar
 
 ### Dynamic Snippet Templates
 
@@ -359,10 +360,10 @@ snipgo/
 - ✅ **`new` Command Flags**: `-t`, `--tags`, `-L`, `-c` and piped stdin to save a snippet in one line
 - ✅ **Git Sync**: `snipgo sync` and optional automatic sync in the GUI with a git remote (commit, pull, push) and configurable conflict handling
 - ✅ **Hot Reload**: fsnotify-based file watcher for real-time GUI updates when files are modified externally (CLI → GUI sync)
+- ✅ **Favorite Filter & Sort**: Show only favorites or sort favorites to the top in the GUI list
 
 **Planned Features:**
 - ⏳ **GUI Improvements**:
-  - Filtering and sorting by `is_favorite`
   - Enhanced tag management and filtering
 
 ### 📋 Phase 3: Polish (Planned)

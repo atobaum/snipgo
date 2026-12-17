@@ -29,6 +29,28 @@ function loadSortPreference(): { field: SortField; order: SortOrder } {
   return { field: "updated", order: "desc" };
 }
 
+interface FavoritePreference {
+  onlyFavorites: boolean;
+  favoritesFirst: boolean;
+}
+
+function loadFavoritePreference(): FavoritePreference {
+  try {
+    const saved = localStorage.getItem("snippetFavorites");
+    if (saved) {
+      const { onlyFavorites, favoritesFirst } = JSON.parse(saved);
+      return { onlyFavorites: onlyFavorites === true, favoritesFirst: favoritesFirst === true };
+    }
+  } catch {
+    // Ignore parse errors
+  }
+  return { onlyFavorites: false, favoritesFirst: false };
+}
+
+function toggleButtonClass(active: boolean): string {
+  return `px-1.5 py-0.5 rounded ${active ? "bg-yellow-100 text-yellow-700" : "text-gray-500 hover:text-gray-700"}`;
+}
+
 export function SnippetList({
   onSelect,
   onSnippetDeleted,
@@ -46,16 +68,17 @@ export function SnippetList({
   // Sort state with localStorage persistence
   const [sortField, setSortField] = useState<SortField>(() => loadSortPreference().field);
   const [sortOrder, setSortOrder] = useState<SortOrder>(() => loadSortPreference().order);
+  const [onlyFavorites, setOnlyFavorites] = useState(() => loadFavoritePreference().onlyFavorites);
+  const [favoritesFirst, setFavoritesFirst] = useState(() => loadFavoritePreference().favoritesFirst);
 
-  // 태그로 필터링된 스니펫
+  // 태그와 즐겨찾기로 필터링된 스니펫
   const filteredSnippets = useMemo(() => {
-    if (!selectedTag) return snippets;
-    return snippets.filter((snippet) =>
-      snippet.tags.some(
-        (tag) => tag.toLowerCase() === selectedTag.toLowerCase()
-      )
+    return snippets.filter(
+      (snippet) =>
+        (!onlyFavorites || snippet.is_favorite) &&
+        (!selectedTag || snippet.tags.some((tag) => tag.toLowerCase() === selectedTag.toLowerCase()))
     );
-  }, [snippets, selectedTag]);
+  }, [snippets, selectedTag, onlyFavorites]);
 
   // Sort filtered snippets
   const sortedSnippets = useMemo(() => {
@@ -74,13 +97,18 @@ export function SnippetList({
       }
       return sortOrder === "asc" ? compare : -compare;
     });
-    return sorted;
-  }, [filteredSnippets, sortField, sortOrder]);
+    if (!favoritesFirst) return sorted;
+    return [...sorted.filter((s) => s.is_favorite), ...sorted.filter((s) => !s.is_favorite)];
+  }, [filteredSnippets, sortField, sortOrder, favoritesFirst]);
 
   // Save sort preference to localStorage
   useEffect(() => {
     localStorage.setItem("snippetSort", JSON.stringify({ field: sortField, order: sortOrder }));
   }, [sortField, sortOrder]);
+
+  useEffect(() => {
+    localStorage.setItem("snippetFavorites", JSON.stringify({ onlyFavorites, favoritesFirst }));
+  }, [onlyFavorites, favoritesFirst]);
 
   const loadSnippets = useCallback(async () => {
     try {
@@ -136,7 +164,7 @@ export function SnippetList({
     );
   }
 
-  if (sortedSnippets.length === 0) {
+  if (snippets.length === 0) {
     return (
       <div className="p-4">
         <p className="text-gray-500">No snippets found.</p>
@@ -164,6 +192,26 @@ export function SnippetList({
         >
           {sortOrder === "asc" ? "↑" : "↓"}
         </button>
+        <div className="ml-auto flex items-center gap-1">
+          <button
+            onClick={() => setOnlyFavorites(!onlyFavorites)}
+            aria-pressed={onlyFavorites}
+            aria-label="Favorites only"
+            title="Show favorites only"
+            className={toggleButtonClass(onlyFavorites)}
+          >
+            ★ only
+          </button>
+          <button
+            onClick={() => setFavoritesFirst(!favoritesFirst)}
+            aria-pressed={favoritesFirst}
+            aria-label="Favorites first"
+            title="Sort favorites to the top"
+            className={toggleButtonClass(favoritesFirst)}
+          >
+            ★ first
+          </button>
+        </div>
       </div>
       {/* Snippet list */}
       <div
@@ -171,6 +219,9 @@ export function SnippetList({
         onScroll={closeContextMenu}
         className="flex-1 min-h-0 divide-y divide-gray-100 overflow-y-auto"
       >
+      {sortedSnippets.length === 0 && (
+        <p className="p-4 text-gray-500">No snippets found.</p>
+      )}
       {sortedSnippets.map((snippet) => (
         <div
           key={snippet.id}
